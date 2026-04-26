@@ -1,9 +1,10 @@
-import { BUILTIN_DRUGS, type ClassCode } from '@/lib/drugs';
+import { type ClassCode, Drug } from '@/lib/drugs';
 
-const API_BASE_URL = (process.env.API_BASE_URL || 'http://localhost:3000').replace(
-  /\/$/,
-  '',
-);
+const BUILTIN_DRUGS: Drug[] = [];
+
+const API_BASE_URL = (
+  process.env.API_BASE_URL || 'http://localhost:3000'
+).replace(/\/$/, '');
 const DRUGS_ENDPOINT = `${API_BASE_URL}/api/drugs`;
 
 type ApiDrug = {
@@ -30,7 +31,9 @@ function drugKey(drug: ApiDrug): string {
 async function getExistingKeys(): Promise<Set<string>> {
   const response = await fetch(DRUGS_ENDPOINT);
   if (!response.ok) {
-    throw new Error(`GET ${DRUGS_ENDPOINT} failed: ${response.status} ${response.statusText}`);
+    throw new Error(
+      `GET ${DRUGS_ENDPOINT} failed: ${response.status} ${response.statusText}`,
+    );
   }
 
   const data = (await response.json()) as { drugs?: ApiDrug[] };
@@ -87,7 +90,9 @@ async function main() {
     await postDrug(payload);
   }
 
-  console.log(`Done. Posted ${toCreate.length} built-in drugs to ${DRUGS_ENDPOINT}`);
+  console.log(
+    `Done. Posted ${toCreate.length} built-in drugs to ${DRUGS_ENDPOINT}`,
+  );
   if (!force) {
     console.log(`Skipped ${payloads.length - toCreate.length} existing drugs`);
   }
@@ -97,4 +102,3 @@ main().catch((error: unknown) => {
   console.error('Seed failed:', error);
   process.exitCode = 1;
 });
-
