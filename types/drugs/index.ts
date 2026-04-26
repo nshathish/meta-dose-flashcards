@@ -22,13 +22,19 @@ export interface ClassOption {
   label: string;
 }
 
-export const CLASS_FILTERS: ClassOption[] = [
-  { code: 'all', label: 'All' },
-  { code: '1a', label: 'Class 1a' },
-  { code: '1b', label: 'Class 1b' },
-  { code: '1c', label: 'Class 1c' },
-  { code: '2', label: 'Class 2 \u03B2' },
-  { code: '3', label: 'Class 3 K\u207A' },
-  { code: '4', label: 'Class 4 Ca\u00B2\u207A' },
-  { code: 'other', label: 'Others' },
-];
+export interface DrugFormState {
+  name: string;
+  classCode: ClassCode;
+  moa: string;
+  image: string;
+  hint: string;
+  sub: string;
+  cue: string;
+}
+
+export interface DrugClassOption {
+  code: ClassCode;
+  label: string;
+  color: string;
+}
+
