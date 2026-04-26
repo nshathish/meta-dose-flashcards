@@ -20,7 +20,10 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 
 import { cn } from '@/lib/utils';
-import { CLASS_FILTERS, ClassCode, Drug } from '@/lib/drugs';
+
+import { CLASS_FILTERS } from '@/data/drugs';
+
+import type { ClassCode, Drug } from '@/types/drugs';
 
 type Filter = ClassCode | 'all';
 

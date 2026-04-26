@@ -1,77 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type ChangeEvent, type SubmitEvent } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  ArrowLeft,
-  Sparkles,
-  Save,
-  Loader2,
-  Wand2,
-  ImageIcon,
-  CheckCircle2,
-  AlertCircle,
-} from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 
-import type { ClassCode } from '@/lib/drugs';
+import DrugForm from '@/components/shared/DrugForm';
 
-interface ClassDef {
-  code: ClassCode;
-  label: string;
-  color: string;
-}
+import { DRUG_CLASS_OPTIONS } from '@/data/drugs';
 
-const CLASS_OPTIONS: ClassDef[] = [
-  {
-    code: '1a',
-    label: 'Class 1a \u00b7 Na\u207A blocker (intermediate)',
-    color: '#f59e0b',
-  },
-  {
-    code: '1b',
-    label: 'Class 1b \u00b7 Na\u207A blocker (fast)',
-    color: '#22c55e',
-  },
-  {
-    code: '1c',
-    label: 'Class 1c \u00b7 Na\u207A blocker (slow)',
-    color: '#38bdf8',
-  },
-  { code: '2', label: 'Class 2 \u00b7 Beta blocker', color: '#a855f7' },
-  { code: '3', label: 'Class 3 \u00b7 K\u207A blocker', color: '#8b5cf6' },
-  {
-    code: '4',
-    label: 'Class 4 \u00b7 Ca\u00B2\u207A blocker',
-    color: '#22c55e',
-  },
-  { code: 'other', label: 'Other', color: '#ec4899' },
-];
+import type { ClassCode, DrugFormState } from '@/types/drugs';
 
-interface FormState {
-  name: string;
-  classCode: ClassCode;
-  moa: string;
-  image: string;
-  hint: string;
-  sub: string;
-  cue: string;
-}
-
-const initialForm: FormState = {
+const initialForm: DrugFormState = {
   name: '',
   classCode: '1a',
   moa: '',
@@ -83,28 +25,30 @@ const initialForm: FormState = {
 
 export default function AddDrugPage() {
   const router = useRouter();
-  const [form, setForm] = useState<FormState>(initialForm);
+  const [form, setForm] = useState<DrugFormState>(initialForm);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
-  const cls =
-    CLASS_OPTIONS.find((c) => c.code === form.classCode) || CLASS_OPTIONS[0];
-  const color = cls.color;
+  const selectedClass =
+    DRUG_CLASS_OPTIONS.find((option) => option.code === form.classCode) ||
+    DRUG_CLASS_OPTIONS[0];
+  const color = selectedClass.color;
 
-  const updateField =
-    <K extends keyof FormState>(key: K) =>
-    (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | string) => {
-      const val = typeof e === 'string' ? e : e.target.value;
-      setForm((f) => ({ ...f, [key]: val }) as FormState);
-    };
+  const updateField = (key: keyof DrugFormState, value: string) => {
+    setForm((current) => ({ ...current, [key]: value }));
+  };
+
+  const updateClassCode = (classCode: ClassCode) => {
+    setForm((current) => ({ ...current, classCode }));
+  };
 
   const isValid = Boolean(
     form.name.trim() && form.classCode && form.image.trim() && form.hint.trim(),
   );
 
-  const handleSubmit = async (e?: SubmitEvent<HTMLFormElement>) => {
-    e?.preventDefault?.();
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
     setError('');
     if (!isValid) {
       setError('Please fill in name, class, image URL, and front hint.');
@@ -149,245 +93,18 @@ export default function AddDrugPage() {
         <div className="w-9" />
       </header>
 
-      {/* Live preview */}
-      <section className="px-5 mt-2">
-        <div className="w-full max-w-md mx-auto">
-          <div className="relative w-full aspect-[3/4] rounded-[2rem] overflow-hidden border border-white/10 shadow-2xl bg-card">
-            {form.image ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={form.image}
-                alt={form.hint || 'preview'}
-                className="absolute inset-0 h-full w-full object-cover"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                }}
-                onLoad={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = 'block';
-                }}
-              />
-            ) : (
-              <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
-                <div className="flex flex-col items-center gap-2 opacity-60">
-                  <ImageIcon className="h-10 w-10" />
-                  <span className="text-xs">Image preview</span>
-                </div>
-              </div>
-            )}
-            <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/10 to-black/85" />
-            <div
-              className="absolute inset-0 opacity-70"
-              style={{
-                background: `radial-gradient(120% 80% at 50% 110%, ${color}55 0%, transparent 60%)`,
-              }}
-            />
-            <div className="relative h-full w-full flex flex-col p-6">
-              <div className="flex items-center justify-between">
-                <Badge className="bg-black/40 text-white border-white/20 backdrop-blur-md">
-                  {cls.label.split(' \u00b7 ')[0]}
-                </Badge>
-                <Badge className="bg-black/40 text-white/90 border-white/15 backdrop-blur-md">
-                  <Sparkles className="h-3 w-3 mr-1" /> Mnemonic
-                </Badge>
-              </div>
-              <div className="flex-1" />
-              <div className="text-left">
-                <p className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
-                  {form.hint || 'Your hint here'}
-                </p>
-                <p className="text-sm text-white/85 mt-2 drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]">
-                  {form.sub || 'Optional sub-hint'}
-                </p>
-              </div>
-              <div className="mt-5 text-center text-[11px] text-white/70 tracking-[0.2em] uppercase">
-                Live preview
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Form */}
-      <form
+      <DrugForm
+        form={form}
+        submitting={submitting}
+        isValid={isValid}
+        error={error}
+        success={success}
+        successMessage="Saved! Redirecting to your deck..."
+        submitLabel="Save card"
         onSubmit={handleSubmit}
-        className="px-5 mt-6 max-w-md mx-auto space-y-5"
-      >
-        <div className="space-y-2">
-          <Label
-            htmlFor="name"
-            className="text-xs uppercase tracking-[0.15em] text-muted-foreground"
-          >
-            Drug name <span className="text-rose-400">*</span>
-          </Label>
-          <Input
-            id="name"
-            value={form.name}
-            onChange={updateField('name')}
-            placeholder="e.g. Quinidine"
-            className="h-12 rounded-xl bg-secondary/40 border-border"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label className="text-xs uppercase tracking-[0.15em] text-muted-foreground">
-            Class <span className="text-rose-400">*</span>
-          </Label>
-          <Select
-            value={form.classCode}
-            onValueChange={(v: string) =>
-              setForm((f) => ({ ...f, classCode: v as ClassCode }))
-            }
-          >
-            <SelectTrigger className="h-12 rounded-xl bg-secondary/40 border-border">
-              <SelectValue placeholder="Select class" />
-            </SelectTrigger>
-            <SelectContent>
-              {CLASS_OPTIONS.map((c) => (
-                <SelectItem key={c.code} value={c.code}>
-                  <span className="flex items-center gap-2">
-                    <span
-                      className="inline-block h-2.5 w-2.5 rounded-full"
-                      style={{ background: c.color }}
-                    />
-                    {c.label}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-2">
-          <Label
-            htmlFor="image"
-            className="text-xs uppercase tracking-[0.15em] text-muted-foreground"
-          >
-            Image URL <span className="text-rose-400">*</span>
-          </Label>
-          <Input
-            id="image"
-            value={form.image}
-            onChange={updateField('image')}
-            placeholder="https://images.unsplash.com/..."
-            className="h-12 rounded-xl bg-secondary/40 border-border"
-          />
-          <p className="text-[11px] text-muted-foreground">
-            Paste any public image URL (Unsplash, Pexels, Wikipedia, etc.)
-          </p>
-        </div>
-
-        <div className="space-y-2">
-          <Label
-            htmlFor="hint"
-            className="text-xs uppercase tracking-[0.15em] text-muted-foreground"
-          >
-            Front hint (no spoilers!) <span className="text-rose-400">*</span>
-          </Label>
-          <Input
-            id="hint"
-            value={form.hint}
-            onChange={updateField('hint')}
-            placeholder="e.g. A slow-moving turtle"
-            className="h-12 rounded-xl bg-secondary/40 border-border"
-          />
-          <p className="text-[11px] text-muted-foreground">
-            Describes the picture without revealing the drug name
-          </p>
-        </div>
-
-        <div className="space-y-2">
-          <Label
-            htmlFor="sub"
-            className="text-xs uppercase tracking-[0.15em] text-muted-foreground"
-          >
-            Front sub-hint (optional)
-          </Label>
-          <Input
-            id="sub"
-            value={form.sub}
-            onChange={updateField('sub')}
-            placeholder="e.g. Steady wins the race"
-            className="h-12 rounded-xl bg-secondary/40 border-border"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label
-            htmlFor="cue"
-            className="text-xs uppercase tracking-[0.15em] text-muted-foreground"
-          >
-            Memory cue / wordplay <Wand2 className="inline h-3 w-3 ml-1" />
-          </Label>
-          <Input
-            id="cue"
-            value={form.cue}
-            onChange={updateField('cue')}
-            placeholder="e.g. QUIN-idine \u2192 5 (Latin quintus)"
-            className="h-12 rounded-xl bg-secondary/40 border-border"
-          />
-          <p className="text-[11px] text-muted-foreground">
-            Shown only on the back, alongside the drug name
-          </p>
-        </div>
-
-        <div className="space-y-2">
-          <Label
-            htmlFor="moa"
-            className="text-xs uppercase tracking-[0.15em] text-muted-foreground"
-          >
-            Mechanism of action (optional)
-          </Label>
-          <Textarea
-            id="moa"
-            value={form.moa}
-            onChange={updateField('moa')}
-            placeholder={'e.g. Blocks Na\u207A channels \u00b7 prolongs AP'}
-            rows={3}
-            className="rounded-xl bg-secondary/40 border-border"
-          />
-        </div>
-
-        {error && (
-          <div className="flex items-start gap-2 rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-rose-300 text-sm">
-            <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-        {success && (
-          <div className="flex items-start gap-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 text-emerald-300 text-sm">
-            <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
-            <span>{'Saved! Redirecting to your deck\u2026'}</span>
-          </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-3 pt-2">
-          <Link href="/" className="contents">
-            <Button
-              type="button"
-              variant="secondary"
-              size="lg"
-              className="h-12 rounded-2xl w-full"
-            >
-              Cancel
-            </Button>
-          </Link>
-          <Button
-            type="submit"
-            size="lg"
-            disabled={!isValid || submitting}
-            className="h-12 rounded-2xl bg-primary text-primary-foreground hover:bg-primary/90"
-          >
-            {submitting ? (
-              <Loader2 className="h-5 w-5 animate-spin" />
-            ) : (
-              <>
-                <Save className="h-4 w-4 mr-2" />
-                Save card
-              </>
-            )}
-          </Button>
-        </div>
-      </form>
+        onFieldChange={updateField}
+        onClassCodeChange={updateClassCode}
+      />
     </div>
   );
 }

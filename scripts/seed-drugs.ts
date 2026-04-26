@@ -1,4 +1,4 @@
-import { type ClassCode, Drug } from '@/lib/drugs';
+import type { ClassCode, Drug } from '@/types/drugs';
 
 const BUILTIN_DRUGS: Drug[] = [
   {
