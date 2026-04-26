@@ -9,6 +9,10 @@ export const metadata: Metadata = {
   title: 'MetaDose \u00b7 Anti-dysrhythmic Drugs Flashcards',
   description:
     'Mobile-first flashcards for the Vaughan-Williams classification of anti-dysrhythmic drugs.',
+  icons: {
+    icon: '/favicon.svg',
+    shortcut: '/favicon.svg',
+  },
 };
 
 export const viewport: Viewport = {

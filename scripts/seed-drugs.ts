@@ -1,6 +1,21 @@
 import { type ClassCode, Drug } from '@/lib/drugs';
 
-const BUILTIN_DRUGS: Drug[] = [];
+const BUILTIN_DRUGS: Drug[] = [
+  {
+    id: 'furosemide',
+    name: 'Furosemide',
+    classCode: 'other',
+    className: 'Loop diuretic',
+    fullClass: 'Loop diuretic · NKCC2 blocker',
+    moa: 'Blocks NKCC2 transporter · acts in the thick ascending limb of the loop of Henle',
+    image:
+      'https://images.unsplash.com/photo-1506744038136-46273834b3fb?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NjV8MHwxfHNlYXJjaHwxfHxsb29wJTIwcm9hZHxlbnwwfHx8fDE3NzcxNDg0MTl8MA&ixlib=rb-4.1.0&q=85',
+    hint: 'A giant loop in the road',
+    sub: 'Twisting upward like the loop of Henle',
+    cue: 'FURious LOOP = FUROsemide',
+    color: '#3b82f6',
+  },
+];
 
 const API_BASE_URL = (
   process.env.API_BASE_URL || 'http://localhost:3000'
