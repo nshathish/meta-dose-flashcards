@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   HeartPulse,
+  Pencil,
   Plus,
   RotateCcw,
   Shuffle,
@@ -49,7 +50,10 @@ export default function HomePage() {
     const loadDrugs = async () => {
       try {
         const r = await fetch('/api/drugs');
-        if (!r.ok) throw new Error(`Failed to load drugs (${r.status})`);
+        if (!r.ok) {
+          if (!aborted) setLoadError(`Failed to load drugs (${r.status})`);
+          return;
+        }
         const data = (await r.json()) as { drugs?: Drug[] };
         if (aborted) return;
         const fetched = Array.isArray(data?.drugs) ? data.drugs : [];
@@ -170,6 +174,18 @@ export default function HomePage() {
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
+          {current && (
+            <Link href={`/edit/${current.id}`}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 rounded-full"
+                aria-label="Edit card"
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            </Link>
+          )}
           <Button
             variant="ghost"
             size="icon"
