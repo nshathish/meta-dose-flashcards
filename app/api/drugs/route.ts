@@ -1,17 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { type Db, MongoClient } from 'mongodb';
+import { type Db, MongoClient, ServerApiVersion } from 'mongodb';
 import { v4 as uuidv4 } from 'uuid';
 
 import { ClassCode, Drug } from '@/lib/drugs';
 
-const MONGO_URL = process.env.MONGO_URL || 'mongodb://localhost:27017';
-const DB_NAME = process.env.DB_NAME || 'metadose-cluster0';
+const MONGO_URL = process.env.MONGODB_URI!;
+const DB_NAME = process.env.DB_NAME || 'metadose-flashcards';
 
 let cachedClient: MongoClient | null = null;
 
 async function getDb(): Promise<Db> {
   if (cachedClient) return cachedClient.db(DB_NAME);
-  const client = new MongoClient(MONGO_URL);
+  if (!MONGO_URL) {
+    throw new Error(
+      'Missing Mongo connection string. Set MONGO_URL or MONGODB_URI.',
+    );
+  }
+
+  const client = new MongoClient(MONGO_URL, {
+    serverApi: {
+      version: ServerApiVersion.v1,
+      strict: true,
+      deprecationErrors: true,
+    },
+  });
   await client.connect();
   cachedClient = client;
   return client.db(DB_NAME);
