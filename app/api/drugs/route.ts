@@ -5,7 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { ClassCode, Drug } from '@/lib/drugs';
 
 const MONGO_URL = process.env.MONGO_URL || 'mongodb://localhost:27017';
-const DB_NAME = process.env.DB_NAME || 'cardiocards';
+const DB_NAME = process.env.DB_NAME || 'metadose-cluster0';
 
 let cachedClient: MongoClient | null = null;
 
@@ -26,16 +26,12 @@ const json = (data: unknown, status = 200) =>
     },
   });
 
-const sanitize = <T extends object>(
-  d: T | null,
-): Omit<T, '_id'> | null => {
+const sanitize = <T extends object>(d: T | null): Omit<T, '_id'> | null => {
   if (!d) return null;
   const rest = { ...(d as Record<string, unknown>) };
   delete (rest as { _id?: unknown })._id;
   return rest as Omit<T, '_id'>;
 };
-
-type RouteContext = { params: Promise<{ path?: string[] }> };
 
 const classMap: Record<ClassCode, string> = {
   '1a': 'Class 1a',
@@ -57,26 +53,15 @@ const classFullMap: Record<ClassCode, string> = {
   other: 'Other \u00b7 Anti-dysrhythmic',
 };
 
-export async function GET(_request: NextRequest, context: RouteContext) {
+export async function GET() {
   try {
-    const { path = [] } = await context.params;
-    const route = path.join('/');
-
-    if (route === '' || route === 'health') {
-      return json({ ok: true, app: 'CardioCards' });
-    }
-
-    if (route === 'drugs') {
-      const db = await getDb();
-      const docs = await db
-        .collection<Drug>('drugs')
-        .find({})
-        .sort({ createdAt: -1 })
-        .toArray();
-      return json({ drugs: docs.map(sanitize) });
-    }
-
-    return json({ error: 'Not found' }, 404);
+    const db = await getDb();
+    const docs = await db
+      .collection<Drug>('drugs')
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+    return json({ drugs: docs.map(sanitize) });
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Unknown error';
     console.error('GET error', e);
@@ -84,49 +69,37 @@ export async function GET(_request: NextRequest, context: RouteContext) {
   }
 }
 
-export async function POST(request: NextRequest, context: RouteContext) {
+export async function POST(request: NextRequest) {
   try {
-    const { path = [] } = await context.params;
-    const route = path.join('/');
-
-    if (route === 'drugs') {
-      const body = (await request.json()) as Partial<Drug>;
-      const required: Array<keyof Drug> = [
-        'name',
-        'classCode',
-        'image',
-        'hint',
-      ];
-      for (const f of required) {
-        const v = body[f];
-        if (!v || typeof v !== 'string' || !v.trim()) {
-          return json({ error: `Missing field: ${f}` }, 400);
-        }
+    const body = (await request.json()) as Partial<Drug>;
+    const required: Array<keyof Drug> = ['name', 'classCode', 'image', 'hint'];
+    for (const f of required) {
+      const v = body[f];
+      if (!v || typeof v !== 'string' || !v.trim()) {
+        return json({ error: `Missing field: ${f}` }, 400);
       }
-
-      const classCode = String(body.classCode).toLowerCase() as ClassCode;
-      const drug: Drug = {
-        id: uuidv4(),
-        name: body.name!.trim(),
-        classCode,
-        className: classMap[classCode] || 'Other',
-        fullClass: body.fullClass?.trim() || classFullMap[classCode] || 'Other',
-        moa: body.moa?.trim() || '',
-        image: body.image!.trim(),
-        hint: body.hint!.trim(),
-        sub: body.sub?.trim() || '',
-        cue: body.cue?.trim() || '',
-        color: body.color?.trim() || '#38bdf8',
-        userAdded: true,
-        createdAt: new Date().toISOString(),
-      };
-
-      const db = await getDb();
-      await db.collection<Drug>('drugs').insertOne({ ...drug });
-      return json({ drug }, 201);
     }
 
-    return json({ error: 'Not found' }, 404);
+    const classCode = String(body.classCode).toLowerCase() as ClassCode;
+    const drug: Drug = {
+      id: uuidv4(),
+      name: body.name!.trim(),
+      classCode,
+      className: classMap[classCode] || 'Other',
+      fullClass: body.fullClass?.trim() || classFullMap[classCode] || 'Other',
+      moa: body.moa?.trim() || '',
+      image: body.image!.trim(),
+      hint: body.hint!.trim(),
+      sub: body.sub?.trim() || '',
+      cue: body.cue?.trim() || '',
+      color: body.color?.trim() || '#38bdf8',
+      userAdded: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    const db = await getDb();
+    await db.collection<Drug>('drugs').insertOne({ ...drug });
+    return json({ drug }, 201);
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Unknown error';
     console.error('POST error', e);
@@ -134,15 +107,15 @@ export async function POST(request: NextRequest, context: RouteContext) {
   }
 }
 
-export async function DELETE(_request: NextRequest, context: RouteContext) {
+export async function DELETE(request: NextRequest) {
   try {
-    const { path = [] } = await context.params;
-    if (path[0] === 'drugs' && path[1]) {
-      const db = await getDb();
-      const r = await db.collection<Drug>('drugs').deleteOne({ id: path[1] });
-      return json({ deleted: r.deletedCount });
+    const id = request.nextUrl.searchParams.get('id')?.trim();
+    if (!id) {
+      return json({ error: 'Missing query param: id' }, 400);
     }
-    return json({ error: 'Not found' }, 404);
+    const db = await getDb();
+    const r = await db.collection<Drug>('drugs').deleteOne({ id });
+    return json({ deleted: r.deletedCount });
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Unknown error';
     return json({ error: msg }, 500);

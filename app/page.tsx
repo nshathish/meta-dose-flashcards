@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Check,
@@ -19,7 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 
 import { cn } from '@/lib/utils';
-import { BUILTIN_DRUGS, CLASS_FILTERS, ClassCode, Drug } from '@/lib/drugs';
+import { CLASS_FILTERS, ClassCode, Drug } from '@/lib/drugs';
 
 type Filter = ClassCode | 'all';
 
@@ -34,25 +34,38 @@ const shuffleArr = <T,>(arr: T[]): T[] => {
 
 export default function HomePage() {
   const [filter, setFilter] = useState<Filter>('all');
-  const [allDrugs, setAllDrugs] = useState<Drug[]>(BUILTIN_DRUGS);
-  const [order, setOrder] = useState<string[]>(BUILTIN_DRUGS.map((d) => d.id));
+  const [allDrugs, setAllDrugs] = useState<Drug[]>([]);
+  const [order, setOrder] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [known, setKnown] = useState<Record<string, boolean>>({});
   const [direction, setDirection] = useState<'next' | 'prev'>('next');
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     let aborted = false;
-    fetch('/api/drugs')
-      .then((r) => r.json())
-      .then((data: { drugs?: Drug[] }) => {
+
+    const loadDrugs = async () => {
+      try {
+        const r = await fetch('/api/drugs');
+        if (!r.ok) throw new Error(`Failed to load drugs (${r.status})`);
+        const data = (await r.json()) as { drugs?: Drug[] };
         if (aborted) return;
-        const extras = Array.isArray(data?.drugs) ? data.drugs : [];
-        const merged: Drug[] = [...extras, ...BUILTIN_DRUGS];
-        setAllDrugs(merged);
-        setOrder(merged.map((d) => d.id));
-      })
-      .catch(() => {});
+        const fetched = Array.isArray(data?.drugs) ? data.drugs : [];
+        setAllDrugs(fetched);
+        setOrder(fetched.map((d) => d.id));
+        setIndex(0);
+        setLoadError(null);
+      } catch (e: unknown) {
+        if (aborted) return;
+        setLoadError(e instanceof Error ? e.message : 'Failed to load drugs');
+      } finally {
+        if (!aborted) setIsLoading(false);
+      }
+    };
+
+    void loadDrugs();
     return () => {
       aborted = true;
     };
@@ -68,6 +81,8 @@ export default function HomePage() {
   const total = filtered.length;
   const current: Drug | undefined = filtered[index] || filtered[0];
   const knownCount = filtered.filter((d) => known[d.id]).length;
+  const hasCards = Boolean(current);
+  const cardNumber = total ? index + 1 : 0;
 
   const applyFilter = (nextFilter: Filter) => {
     setFilter(nextFilter);
@@ -139,8 +154,6 @@ export default function HomePage() {
     return () => window.removeEventListener('keydown', handler);
   });
 
-  if (!current) return null;
-
   return (
     <div className="min-h-[100dvh] bg-background text-foreground flex flex-col">
       {/* Header */}
@@ -150,9 +163,7 @@ export default function HomePage() {
             <HeartPulse className="h-5 w-5 text-white" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-base font-semibold leading-none">
-              CardioCards
-            </h1>
+            <h1 className="text-base font-semibold leading-none">MetaDose</h1>
             <p className="text-[11px] text-muted-foreground mt-1 truncate">
               {'Vaughan-Williams \u00b7 Anti-dysrhythmics'}
             </p>
@@ -163,6 +174,7 @@ export default function HomePage() {
             variant="ghost"
             size="icon"
             onClick={onShuffle}
+            disabled={!hasCards}
             className="h-9 w-9 rounded-full"
             aria-label="Shuffle"
           >
@@ -172,6 +184,7 @@ export default function HomePage() {
             variant="ghost"
             size="icon"
             onClick={onReset}
+            disabled={!hasCards}
             className="h-9 w-9 rounded-full"
             aria-label="Reset"
           >
@@ -218,8 +231,8 @@ export default function HomePage() {
         <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-1.5">
           <span>
             Card{' '}
-            <span className="text-foreground font-semibold">{index + 1}</span> /{' '}
-            {total}
+            <span className="text-foreground font-semibold">{cardNumber}</span>{' '}
+            / {total}
           </span>
           <span>
             Known:{' '}
@@ -240,149 +253,173 @@ export default function HomePage() {
         onTouchEnd={onTouchEnd}
       >
         <div className="w-full max-w-md perspective">
-          <div
-            key={current.id}
-            className={cn(
-              'w-full',
-              direction === 'next' ? 'animate-card-next' : 'animate-card-prev',
-            )}
-          >
+          {isLoading && (
+            <div className="w-full aspect-[3/4] rounded-[2rem] border border-border/60 bg-card/60 grid place-items-center text-sm text-muted-foreground">
+              Loading drugs...
+            </div>
+          )}
+
+          {!isLoading && loadError && (
+            <div className="w-full aspect-[3/4] rounded-[2rem] border border-rose-500/40 bg-rose-500/10 grid place-items-center text-center px-6">
+              <p className="text-sm text-rose-200">{loadError}</p>
+            </div>
+          )}
+
+          {!isLoading && !loadError && !hasCards && (
+            <div className="w-full aspect-[3/4] rounded-[2rem] border border-border/60 bg-card/60 grid place-items-center text-center px-6">
+              <p className="text-sm text-muted-foreground">
+                No drugs found. Add one to get started.
+              </p>
+            </div>
+          )}
+
+          {hasCards && current && (
             <div
+              key={current.id}
               className={cn(
-                'relative w-full aspect-[3/4] preserve-3d flip-transition cursor-pointer no-select',
-                flipped && 'rotate-y-180',
+                'w-full',
+                direction === 'next'
+                  ? 'animate-card-next'
+                  : 'animate-card-prev',
               )}
-              onClick={() => setFlipped((f) => !f)}
             >
-              {/* FRONT */}
-              <div className="absolute inset-0 backface-hidden rounded-[2rem] overflow-hidden border border-white/10 shadow-2xl bg-card">
-                {current.image && (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    key={current.id}
-                    src={current.image}
-                    alt={current.hint}
-                    className="absolute inset-0 h-full w-full object-cover"
-                    draggable={false}
-                  />
+              <div
+                className={cn(
+                  'relative w-full aspect-[3/4] preserve-3d flip-transition cursor-pointer no-select',
+                  flipped && 'rotate-y-180',
                 )}
-                <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/10 to-black/85" />
-                <div
-                  className="absolute inset-0 opacity-70"
-                  style={{
-                    background: `radial-gradient(120% 80% at 50% 110%, ${current.color}55 0%, transparent 60%)`,
-                  }}
-                />
-                <div className="relative h-full w-full flex flex-col p-6">
-                  <div className="flex items-center justify-between">
-                    <Badge
-                      variant="secondary"
-                      className="bg-black/40 text-white border-white/20 backdrop-blur-md"
-                    >
-                      {current.className}
-                    </Badge>
-                    <Badge className="bg-black/40 text-white/90 border-white/15 backdrop-blur-md">
-                      <Sparkles className="h-3 w-3 mr-1" /> Mnemonic
-                    </Badge>
-                  </div>
+                onClick={() => setFlipped((f) => !f)}
+              >
+                {/* FRONT */}
+                <div className="absolute inset-0 backface-hidden rounded-[2rem] overflow-hidden border border-white/10 shadow-2xl bg-card">
+                  {current.image && (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      key={current.id}
+                      src={current.image}
+                      alt={current.hint}
+                      className="absolute inset-0 h-full w-full object-cover"
+                      draggable={false}
+                    />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/10 to-black/85" />
+                  <div
+                    className="absolute inset-0 opacity-70"
+                    style={{
+                      background: `radial-gradient(120% 80% at 50% 110%, ${current.color}55 0%, transparent 60%)`,
+                    }}
+                  />
+                  <div className="relative h-full w-full flex flex-col p-6">
+                    <div className="flex items-center justify-between">
+                      <Badge
+                        variant="secondary"
+                        className="bg-black/40 text-white border-white/20 backdrop-blur-md"
+                      >
+                        {current.className}
+                      </Badge>
+                      <Badge className="bg-black/40 text-white/90 border-white/15 backdrop-blur-md">
+                        <Sparkles className="h-3 w-3 mr-1" /> Mnemonic
+                      </Badge>
+                    </div>
 
-                  <div className="flex-1" />
+                    <div className="flex-1" />
 
-                  <div className="text-left">
-                    <p className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
-                      {current.hint}
-                    </p>
-                    {current.sub && (
-                      <p className="text-sm text-white/85 mt-2 drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]">
-                        {current.sub}
+                    <div className="text-left">
+                      <p className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
+                        {current.hint}
                       </p>
-                    )}
-                  </div>
+                      {current.sub && (
+                        <p className="text-sm text-white/85 mt-2 drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]">
+                          {current.sub}
+                        </p>
+                      )}
+                    </div>
 
-                  <div className="mt-5 text-center text-[11px] text-white/70 tracking-[0.2em] uppercase">
-                    Tap to reveal drug {'\u2192'}
+                    <div className="mt-5 text-center text-[11px] text-white/70 tracking-[0.2em] uppercase">
+                      Tap to reveal drug {'\u2192'}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* BACK */}
-              <div className="absolute inset-0 rotate-y-180 backface-hidden rounded-[2rem] overflow-hidden border border-white/10 shadow-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800">
-                <div
-                  className="absolute -top-24 -right-24 h-72 w-72 rounded-full opacity-30 blur-3xl"
-                  style={{ background: current.color }}
-                />
-                <div
-                  className="absolute -bottom-24 -left-24 h-72 w-72 rounded-full opacity-20 blur-3xl"
-                  style={{ background: current.color }}
-                />
-                <div className="relative h-full w-full flex flex-col p-7">
-                  <div className="flex items-center justify-between">
-                    <Badge
-                      style={{
-                        backgroundColor: current.color + '22',
-                        color: current.color,
-                        borderColor: current.color + '55',
-                      }}
-                      className="border"
-                    >
-                      {current.fullClass}
-                    </Badge>
-                    {known[current.id] === true && (
-                      <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
-                        <Check className="h-3 w-3 mr-1" /> Known
+                {/* BACK */}
+                <div className="absolute inset-0 rotate-y-180 backface-hidden rounded-[2rem] overflow-hidden border border-white/10 shadow-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800">
+                  <div
+                    className="absolute -top-24 -right-24 h-72 w-72 rounded-full opacity-30 blur-3xl"
+                    style={{ background: current.color }}
+                  />
+                  <div
+                    className="absolute -bottom-24 -left-24 h-72 w-72 rounded-full opacity-20 blur-3xl"
+                    style={{ background: current.color }}
+                  />
+                  <div className="relative h-full w-full flex flex-col p-7">
+                    <div className="flex items-center justify-between">
+                      <Badge
+                        style={{
+                          backgroundColor: current.color + '22',
+                          color: current.color,
+                          borderColor: current.color + '55',
+                        }}
+                        className="border"
+                      >
+                        {current.fullClass}
                       </Badge>
-                    )}
-                    {known[current.id] === false && (
-                      <Badge className="bg-rose-500/20 text-rose-300 border-rose-500/40">
-                        <X className="h-3 w-3 mr-1" /> Review
-                      </Badge>
-                    )}
-                  </div>
+                      {known[current.id] && (
+                        <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
+                          <Check className="h-3 w-3 mr-1" /> Known
+                        </Badge>
+                      )}
+                      {!known[current.id] && (
+                        <Badge className="bg-rose-500/20 text-rose-300 border-rose-500/40">
+                          <X className="h-3 w-3 mr-1" /> Review
+                        </Badge>
+                      )}
+                    </div>
 
-                  <div className="flex-1 flex flex-col items-center justify-center text-center">
-                    <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground mb-3">
-                      The Drug
-                    </p>
-                    <h2
-                      className="text-5xl sm:text-6xl font-extrabold tracking-tight"
-                      style={{ color: current.color }}
-                    >
-                      {current.name}
-                    </h2>
-                    {current.moa && (
-                      <div className="mt-8 max-w-xs">
-                        <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground mb-2">
-                          Mechanism
-                        </p>
-                        <p className="text-sm text-foreground/90 leading-relaxed">
-                          {current.moa}
-                        </p>
-                      </div>
-                    )}
-                    {(current.cue || current.sub) && (
-                      <div className="mt-6 max-w-xs">
-                        <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground mb-1">
-                          Memory cue
-                        </p>
-                        <p className="text-sm text-foreground/80 italic">
-                          {'\u201C'}
-                          {current.cue || current.hint}
-                          {'\u201D'}
-                          {current.sub
-                            ? ` \u2014 ${current.sub.toLowerCase()}`
-                            : ''}
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                    <div className="flex-1 flex flex-col items-center justify-center text-center">
+                      <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground mb-3">
+                        The Drug
+                      </p>
+                      <h2
+                        className="text-5xl sm:text-6xl font-extrabold tracking-tight"
+                        style={{ color: current.color }}
+                      >
+                        {current.name}
+                      </h2>
+                      {current.moa && (
+                        <div className="mt-8 max-w-xs">
+                          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground mb-2">
+                            Mechanism
+                          </p>
+                          <p className="text-sm text-foreground/90 leading-relaxed">
+                            {current.moa}
+                          </p>
+                        </div>
+                      )}
+                      {(current.cue || current.sub) && (
+                        <div className="mt-6 max-w-xs">
+                          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground mb-1">
+                            Memory cue
+                          </p>
+                          <p className="text-sm text-foreground/80 italic">
+                            {'\u201C'}
+                            {current.cue || current.hint}
+                            {'\u201D'}
+                            {current.sub
+                              ? ` \u2014 ${current.sub.toLowerCase()}`
+                              : ''}
+                          </p>
+                        </div>
+                      )}
+                    </div>
 
-                  <div className="text-center text-[11px] text-muted-foreground tracking-wide uppercase">
-                    Tap to flip back
+                    <div className="text-center text-[11px] text-muted-foreground tracking-wide uppercase">
+                      Tap to flip back
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </main>
 
@@ -393,6 +430,7 @@ export default function HomePage() {
             variant="secondary"
             size="lg"
             onClick={prev}
+            disabled={!hasCards}
             className="h-12 rounded-2xl"
             aria-label="Previous"
           >
@@ -402,6 +440,7 @@ export default function HomePage() {
             onClick={() => markKnown(false)}
             size="lg"
             variant="outline"
+            disabled={!hasCards}
             className="h-12 rounded-2xl border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300"
           >
             <X className="h-5 w-5" />
@@ -410,6 +449,7 @@ export default function HomePage() {
             onClick={() => markKnown(true)}
             size="lg"
             variant="outline"
+            disabled={!hasCards}
             className="h-12 rounded-2xl border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300"
           >
             <Check className="h-5 w-5" />
@@ -417,6 +457,7 @@ export default function HomePage() {
           <Button
             size="lg"
             onClick={next}
+            disabled={!hasCards}
             className="h-12 rounded-2xl bg-primary text-primary-foreground hover:bg-primary/90"
             aria-label="Next"
           >

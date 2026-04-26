@@ -16,6 +16,37 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Seed Built-In Drugs to MongoDB
+
+The project includes a seed script that calls `POST /api/drugs` for each missing built-in drug.
+
+Start your app first so the API route is available:
+
+```bash
+pnpm dev
+```
+
+```bash
+pnpm seed:drugs
+```
+
+Defaults:
+
+- `API_BASE_URL=http://localhost:3000`
+
+Windows `cmd.exe` example with custom API URL:
+
+```bat
+set API_BASE_URL=http://localhost:3000
+pnpm seed:drugs
+```
+
+Preview what will be inserted without writing:
+
+```bash
+pnpm dlx tsx scripts/seed-drugs.ts --dry-run
+```
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
